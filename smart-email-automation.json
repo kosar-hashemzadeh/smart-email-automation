@@ -1,0 +1,158 @@
+{
+  "name": "Smart Email Automation – Customer Support",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "64a7b87c-c70f-4edc-9a0d-0c01745b24ec",
+      "name": "1. Start (Manual Trigger)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// STEP 2: Mock customer emails (no email account needed).\nconst emails = [\n  { sender: 'anna.mueller@example.com', subject: 'Charged twice for my invoice',\n    body: 'Hello, I noticed my credit card was charged twice for invoice #4821 this month. Please refund the duplicate payment as soon as possible.' },\n  { sender: 'david.chen@example.com', subject: 'App crashes on login',\n    body: 'Hi team, since the latest update the app shows an error and crashes every time I try to log in. I cannot access my account at all and this is urgent.' },\n  { sender: 'sophie.martin@example.com', subject: 'Question about opening hours',\n    body: 'Hello, could you tell me what your support opening hours are over the holidays? Thank you in advance.' },\n  { sender: 'james.okafor@example.com', subject: 'Terrible service - very disappointed',\n    body: 'I am extremely disappointed. My order arrived late and damaged, and nobody replied to my earlier messages. This is unacceptable and I want to speak to a manager.' },\n  { sender: 'lena.fischer@example.com', subject: 'Pricing for 50 licenses',\n    body: 'Hi, our company is interested in your product. Could you send a quote and pricing for about 50 licenses, plus any volume discount available?' },\n];\nreturn emails.map(function (e) { return { json: e }; });"
+      },
+      "id": "1aa11ee6-d429-43a1-a2cf-712e7f25f883",
+      "name": "2. Generate Sample Emails",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// STEPS 3-4: Rule-based classification using keyword scoring.\nconst text = ($json.subject + ' ' + $json.body).toLowerCase();\n\nconst rules = {\n  'Billing': ['invoice', 'charged', 'refund', 'payment', 'billing', 'subscription'],\n  'Technical Support': ['error', 'crash', 'bug', 'login', 'not working', 'cannot access'],\n  'Complaint': ['disappointed', 'unacceptable', 'terrible', 'manager', 'complaint', 'damaged'],\n  'Sales': ['quote', 'pricing', 'licenses', 'discount', 'interested in your product', 'demo'],\n};\n\nlet category = 'General Inquiry';\nlet best = 0;\nfor (const name of Object.keys(rules)) {\n  const score = rules[name].filter(function (k) { return text.includes(k); }).length;\n  if (score > best) { best = score; category = name; }\n}\n\n// Priority: urgency words and category decide the level.\nconst urgent = ['urgent', 'asap', 'as soon as possible', 'cannot access', 'unacceptable', 'manager'];\nconst isUrgent = urgent.some(function (k) { return text.includes(k); });\nlet priority = 'Low';\nif (isUrgent) priority = 'High';\nelse if (['Billing', 'Technical Support', 'Complaint', 'Sales'].includes(category)) priority = 'Medium';\n\nreturn { json: Object.assign({}, $json, { category: category, priority: priority }) };"
+      },
+      "id": "2b9b41ca-0afb-4ad1-abb2-575ef62654d1",
+      "name": "3. Classify & Prioritize",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// STEP 5: Template-based professional replies per category.\nconst name = $json.sender.split('@')[0].split('.')[0];\nconst firstName = name.charAt(0).toUpperCase() + name.slice(1);\n\nconst bodies = {\n  'Billing': 'Thank you for contacting us about your billing concern. We have flagged your account for review by our billing team and will confirm any correction or refund within 2 business days.',\n  'Technical Support': 'Thank you for reporting this issue. Our technical team is investigating. In the meantime, please try reinstalling the app or resetting your password, and we will follow up with a fix shortly.',\n  'General Inquiry': 'Thank you for reaching out. Our support team is available Monday to Friday, 9:00-17:00, and we are happy to help with any further questions.',\n  'Complaint': 'We sincerely apologize for your experience, which is not the standard we aim for. A senior team member will contact you personally today to resolve this.',\n  'Sales': 'Thank you for your interest in our product. A sales representative will send you a tailored quote, including volume pricing, within one business day.',\n};\n\nconst response = 'Dear ' + firstName + ',\\n\\n' + bodies[$json.category] +\n  '\\n\\nRegarding: \"' + $json.subject + '\"\\n\\nKind regards,\\nCustomer Support Team';\n\nreturn { json: Object.assign({}, $json, { suggestedResponse: response }) };"
+      },
+      "id": "340ce85f-0385-4322-840d-db34df5de6ec",
+      "name": "4. Draft Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f1",
+              "name": "sender",
+              "value": "={{ $json.sender }}",
+              "type": "string"
+            },
+            {
+              "id": "f2",
+              "name": "subject",
+              "value": "={{ $json.subject }}",
+              "type": "string"
+            },
+            {
+              "id": "f3",
+              "name": "category",
+              "value": "={{ $json.category }}",
+              "type": "string"
+            },
+            {
+              "id": "f4",
+              "name": "priority",
+              "value": "={{ $json.priority }}",
+              "type": "string"
+            },
+            {
+              "id": "f5",
+              "name": "suggestedResponse",
+              "value": "={{ $json.suggestedResponse }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "de8e36e4-60b5-492f-933f-f3b73ff30615",
+      "name": "5. Format Results",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        896,
+        0
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "1. Start (Manual Trigger)": {
+      "main": [
+        [
+          {
+            "node": "2. Generate Sample Emails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. Generate Sample Emails": {
+      "main": [
+        [
+          {
+            "node": "3. Classify & Prioritize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. Classify & Prioritize": {
+      "main": [
+        [
+          {
+            "node": "4. Draft Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4. Draft Response": {
+      "main": [
+        [
+          {
+            "node": "5. Format Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "nodeGroups": [],
+  "tags": []
+}
