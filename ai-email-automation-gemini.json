@@ -1,0 +1,203 @@
+{
+  "name": "AI-Powered Email Automation – Gemini",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "717f67da-ec73-4156-a936-eabeea67ee0d",
+      "name": "Run Demo",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Mock data only - no real mailbox is connected.\nconst emails = [\n  {\n    sender: 'maria.keller@example.com',\n    subject: 'Charged twice for my March subscription',\n    body: 'Hello, I just noticed two identical charges of 49.00 EUR on my card for the March subscription. Could you please refund the duplicate payment? My account email is maria.keller@example.com. Thank you, Maria',\n  },\n  {\n    sender: 'dev.tomas@example.com',\n    subject: 'API returns 500 errors since this morning',\n    body: 'Hi team, our production integration has been receiving HTTP 500 responses from your /v2/orders endpoint since around 08:00 UTC. This is blocking our checkout flow. Please look into it urgently. Tomas, Lead Developer',\n  },\n  {\n    sender: 'j.nguyen@example.com',\n    subject: 'Question about your business plan features',\n    body: 'Good afternoon, I am evaluating your platform for a team of 25 people. Could you tell me whether the business plan includes single sign-on and what the onboarding process looks like? Kind regards, Julia Nguyen',\n  },\n  {\n    sender: 'angry.customer@example.com',\n    subject: 'Third time contacting you - still no resolution',\n    body: 'This is completely unacceptable. I have contacted support three times about my broken account access and every time I get a generic answer. If this is not fixed today I will cancel and leave a public review.',\n  },\n  {\n    sender: 'procurement@northwind.example.com',\n    subject: 'Interested in an enterprise quote for 200 seats',\n    body: 'Hello, Northwind is planning to roll out your product to about 200 employees in Q1. Could you send us an enterprise pricing proposal and arrange a demo next week? Best regards, Sam Ortiz, Head of Procurement',\n  },\n];\nreturn emails.map((email) => ({ json: email }));"
+      },
+      "id": "6e51cf5b-a0df-4d79-bca3-5b27d4b8ae19",
+      "name": "Generate Sample Emails",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Analyze this customer support email.\n\nFrom: {{ $json.sender }}\nSubject: {{ $json.subject }}\nBody: {{ $json.body }}",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You are a senior customer support analyst. For each email:\n1. category: exactly one of Billing, Technical Support, General Inquiry, Complaint, Sales.\n2. priority: High (outage, financial loss, churn threat, blocked business), Medium (needs a timely answer), or Low (informational).\n3. sentiment: Positive, Neutral, or Negative, reflecting the customer's tone.\n4. suggested_response: a personalized, professional, empathetic reply draft addressed to the customer by name when known, referencing their specific issue, ending with a signature from \"Customer Support Team\". Do not invent order numbers or promises of specific refund timelines."
+            }
+          ]
+        },
+        "batching": {
+          "batchSize": 1,
+          "delayBetweenBatches": 4000
+        }
+      },
+      "id": "3e74acd6-11b3-45d5-92a6-2514188ee915",
+      "name": "Analyze Email with Gemini",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        448,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "temperature": 0.3
+        }
+      },
+      "id": "9c07d699-eff8-42e3-a3a2-33ed7cf86aef",
+      "name": "Gemini Flash-Lite",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        464,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\"type\":\"object\",\"properties\":{\"category\":{\"type\":\"string\",\"enum\":[\"Billing\",\"Technical Support\",\"General Inquiry\",\"Complaint\",\"Sales\"]},\"priority\":{\"type\":\"string\",\"enum\":[\"High\",\"Medium\",\"Low\"]},\"sentiment\":{\"type\":\"string\",\"enum\":[\"Positive\",\"Neutral\",\"Negative\"]},\"suggested_response\":{\"type\":\"string\"}},\"required\":[\"category\",\"priority\",\"sentiment\",\"suggested_response\"]}"
+      },
+      "id": "7e25ced8-a98d-46d4-b6ef-a298db4074d6",
+      "name": "Structured Output Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        592,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "sender",
+              "type": "string",
+              "value": "={{ $('Generate Sample Emails').item.json.sender }}"
+            },
+            {
+              "id": "a2",
+              "name": "subject",
+              "type": "string",
+              "value": "={{ $('Generate Sample Emails').item.json.subject }}"
+            },
+            {
+              "id": "a3",
+              "name": "category",
+              "type": "string",
+              "value": "={{ $json.output.category }}"
+            },
+            {
+              "id": "a4",
+              "name": "priority",
+              "type": "string",
+              "value": "={{ $json.output.priority }}"
+            },
+            {
+              "id": "a5",
+              "name": "sentiment",
+              "type": "string",
+              "value": "={{ $json.output.sentiment }}"
+            },
+            {
+              "id": "a6",
+              "name": "suggested_response",
+              "type": "string",
+              "value": "={{ $json.output.suggested_response }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "92bca43b-0554-4f17-908b-2213fce3ee43",
+      "name": "Format Final Result",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        800,
+        112
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Run Demo": {
+      "main": [
+        [
+          {
+            "node": "Generate Sample Emails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Sample Emails": {
+      "main": [
+        [
+          {
+            "node": "Analyze Email with Gemini",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze Email with Gemini": {
+      "main": [
+        [
+          {
+            "node": "Format Final Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Flash-Lite": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Analyze Email with Gemini",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Analyze Email with Gemini",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "nodeGroups": [],
+  "tags": []
+}
